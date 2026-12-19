@@ -71,11 +71,11 @@ The Pi Zero 2 W’s PWR IN jack is **micro-USB**. Verify where the adapter feeds
 
 ## 2. Configure Raspberry Pi OS
 
-Use a Pi login named `pi` for the paths in this guide. On a clean install, enable SSH and set Wi-Fi and the timezone during setup. If adapting an existing ornament, keep a backup of its boot config.
+Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/) to write 64-bit Raspberry Pi OS Lite to a microSD card. In OS customization, set a hostname such as `christmas-tv`, create a user named `pi` to match the commands below, and configure Wi-Fi, locale, and SSH. Insert the card, power the Pi, and connect with `ssh pi@christmas-tv.local`. If the hostname does not resolve, use the IP address shown in your router.
 
 ```bash
 sudo apt update
-sudo apt install mplayer
+sudo apt install mplayer python3
 sudo cp -n /boot/firmware/config.txt /boot/firmware/config.txt.before-ornament
 dtoverlay -h watterott-display
 dtoverlay -h max98357a
@@ -91,10 +91,9 @@ dtoverlay=watterott-display,speed=32000000,rotate=270,backlight=12
 dtoverlay=max98357a,no-sdmode
 ```
 
-For an upgrade, disable the legacy `aplay.service` if present. It continuously plays silence and can hold the audio device open. Also remove the old `ornament_online.py` startup entry from the crontab that launches it and stop the old server before starting the new remote. The old server accepts playback requests through URLs. The replacement runs as `pi` and handles fixed playback commands.
+Reboot to load the overlays.
 
 ```bash
-sudo systemctl disable --now aplay.service  # Existing builds with this service only
 sudo reboot
 ```
 
@@ -107,74 +106,63 @@ aplay -l
 
 The reference build shows `fb_ili9341` as framebuffer 1 and a playback card named `MAX98357A`.
 
-## 3. Test the show before closing the case
+## 3. Choose and encode your videos
 
-Copy a local video to `/home/pi/yulelog-new.mp4`. The tested media format is a 320×240 square-pixel MP4 with H.264 video and stereo AAC. Preserve the visible picture’s aspect ratio when converting. For example, a centered 4:3 image inside a 1280×720 frame needs a 960×720 center crop before scaling. Check the actual file dimensions and look for clips that change framing.
+Pick one local video to play on startup. A Yule Log works well, as does an aquarium, a snowfall loop, a home movie, or a short animation. Add any local videos you want in the shuffle playlist. Each MP4 is one playlist entry and plays in full.
 
-From the Pi, run the direct framebuffer test as `pi`.
+Encode for the display’s **active width and height in its installed orientation**. The reference LCD is **320×240 in landscape**. A 480×320 landscape display would use **480×320** after its Linux driver and framebuffer are working. On the Pi, check the LCD framebuffer’s visible mode with `fbset -fb /dev/fb1 -s` if `fbset` is installed. The reference wiring and service assume the LCD is at `/dev/fb1`.
 
-```bash
-mplayer -nolirc -vo fbdev2:/dev/fb1 -vf scale=320:240 \
-  -framedrop -endpos 15 \
-  -ao 'alsa:device=plughw=MAX98357A.0' -softvol -volume 50 \
-  /home/pi/yulelog-new.mp4
-```
-
-Confirm video and sound together. If using a PowerBoost, repeat the test after switching power sources and again after closing the case. Keep a little slack at each connector and secure the bundle to the enclosure so it cannot pull on the LCD header.
-
-## 4. Install the remote
-
-Use the companion `ornament_remote.py` with direct framebuffer output and persistent volume. This guide documents the current working app and the 2.0 additions below.
-
-On the Pi, create the media folder.
+Use FFmpeg on your computer to create a square-pixel H.264 MP4 with stereo AAC. This example fits the source inside the screen and pads any unused area with black. Set the width and height to your display’s dimensions.
 
 ```bash
-mkdir -p /home/pi/tv_ornament/commercials
+width=320
+height=240
+ffmpeg -i "my source.mp4" \
+  -vf "scale='trunc(iw*sar/2)*2':ih,setsar=1,scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,fps=30" \
+  -c:v libx264 -pix_fmt yuv420p -preset fast -crf 21 \
+  -c:a aac -b:a 96k -ac 2 -movflags +faststart "Snowfall.mp4"
 ```
 
-From your computer, copy the script, the Yule Log, and any commercial compilations you want to use. Substitute the ornament’s address for `192.168.1.82` and use the folder where your files are saved.
+If a source has black bars already baked into the picture, crop those first. For example, confirmed centered 4:3 footage inside a 1280×720 frame can use `crop=960:720:160:0` at the start of the filter chain. A widescreen source on a 4:3 screen will have bars above and below unless you deliberately crop the sides. [FFmpeg filter reference](https://ffmpeg.org/ffmpeg-filters.html)
+
+## 4. Copy the app and test playback
+
+Create the project folders on the Pi, then run these commands on your computer from your local copy of this repository. Replace the hostname and video filenames with yours.
 
 ```bash
-scp ornament_remote.py pi@192.168.1.82:/home/pi/tv_ornament/
-scp yulelog-new.mp4 pi@192.168.1.82:/home/pi/
-scp commercials/*.mp4 pi@192.168.1.82:/home/pi/tv_ornament/commercials/
+ssh pi@christmas-tv.local 'mkdir -p ~/tv_ornament/commercials'
+scp ornament_remote.py ornament-remote.service Snowfall.mp4 \
+  pi@christmas-tv.local:/home/pi/tv_ornament/
+# Optional, if you have playlist videos ready
+scp "Family Holiday.mp4" "Winter Animation.mp4" \
+  pi@christmas-tv.local:/home/pi/tv_ornament/commercials/
 ```
 
-On the Pi, start the app and open `http://192.168.1.82:8080/` from a phone on the same network.
+On the Pi, run the remote with your startup video and display size. Use the same width and height you encoded for, with a colon between them.
 
 ```bash
-python3 /home/pi/tv_ornament/ornament_remote.py
+ORNAMENT_LOOP=/home/pi/tv_ornament/Snowfall.mp4 ORNAMENT_SIZE=320:240 \
+  python3 /home/pi/tv_ornament/ornament_remote.py
 ```
 
-Check the picture, mute, and volume slider. Select Commercials to test immediately or Yule Log + Commercials to alternate roughly five minutes of fire with one full compilation. Each compilation is one shuffle entry. It is played intact. You can add more MP4 files to the commercials folder without restarting.
+Open `http://christmas-tv.local:8080/` from a device on your home network. **Loop Video** repeats the startup file. **Loop + Playlist** alternates about five minutes of that video with one shuffled playlist entry. **Shuffle Playlist** plays the playlist by itself. The folder is named `commercials` in the app and accepts any local MP4. Check the picture, sound, mute, and volume before closing the case. If using a PowerBoost, repeat the test on that power source and after assembly.
 
 ## 5. Start at boot
 
-Stop the foreground test with Ctrl+C. Save the following as `/etc/systemd/system/ornament-remote.service`.
-
-```ini
-[Unit]
-Description=Christmas TV ornament remote and player
-After=local-fs.target sound.target
-
-[Service]
-User=pi
-ExecStartPre=/usr/bin/test -c /dev/fb1
-ExecStart=/usr/bin/python3 /home/pi/tv_ornament/ornament_remote.py
-Restart=on-failure
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-```
+Stop the foreground test with Ctrl+C. On the Pi, install the supplied service and create its settings file. Use your own startup filename and screen dimensions.
 
 ```bash
+sudo install -m 644 /home/pi/tv_ornament/ornament-remote.service /etc/systemd/system/
+sudo tee /etc/ornament-remote.conf >/dev/null <<'EOF'
+ORNAMENT_LOOP="/home/pi/tv_ornament/Snowfall.mp4"
+ORNAMENT_SIZE=320:240
+EOF
 sudo systemctl daemon-reload
 sudo systemctl enable --now ornament-remote.service
 systemctl status ornament-remote.service --no-pager
 ```
 
-Reboot once and confirm that the Yule Log starts without an SSH session and that the phone remote connects. Use a DHCP reservation if the remote will be bookmarked or linked from a home dashboard such as BillFlix. Keep the remote on the home LAN.
+Reboot and confirm that your startup video plays without an SSH session and the phone remote connects. Use a DHCP reservation if you want a stable IP for a bookmark or a home dashboard such as BillFlix. Keep the remote on the home LAN.
 
 ## 6. Shut down before the tree timer
 
@@ -203,7 +191,7 @@ Test a complete shutdown and power-on cycle. If a PowerBoost battery keeps the P
 
 ## 2.0 clicker design and release checklist
 
-The current remote already provides a looping fireplace, shuffled commercials, mixed programming, and persistent mute and volume. Direct selection of specials and the vintage channel-change effect are planned additions.
+The current remote provides a looping startup video, shuffled local videos, mixed programming, and persistent mute and volume. The lineup below is an example from my Christmas build. Direct selection of specials and the vintage channel-change effect are planned additions.
 
 | Channel | Program |
 |---|---|
@@ -215,10 +203,10 @@ The current remote already provides a looping fireplace, shuffled commercials, m
 | 07 | Frosty the Snowman |
 
 - Add **CH ▲ / CH ▼** with wraparound and direct selection. Keep channel numbers stable as specials are added or removed.
-- Load specials from local files. Play a selected special once, then return to the Yule Log.
+- Load specials from local files. Play a selected special once, then return to the startup video.
 - On a user-initiated channel change, play roughly one-third of a second of TV snow **on the LCD**, with a synchronized static burst **from the ornament’s speaker**. Honor mute and the current volume. Keep ordinary loops and ad breaks free of the effect.
 - Briefly show the new channel number in green. Check that rapid clicks select the final requested channel cleanly.
 - Test boot playback, all six channels, mute persistence, channel changes during an ad, and a complete timed power cycle on the assembled ornament.
 - Package the guide, verified app, service unit, and original transition assets. Credit Sean and link to his build and firmware. Share the code and setup assets with sample filenames so builders supply their own videos.
 
-The three holiday specials have already been prepared in the ornament’s media format. The current app plays the existing fireplace and commercial modes. The clicker, special selection, and static transition still need implementation and hardware verification before tagging the full 2.0 release.
+The clicker, per-title selection, and static transition still need implementation and hardware verification before tagging the full 2.0 release.
