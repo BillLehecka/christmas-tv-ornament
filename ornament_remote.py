@@ -146,7 +146,7 @@ Style: Channel,DejaVu Sans Mono,22,&H004CFF43,&H004CFF43,&H0010210C,&H0010210C,-
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.00,0:00:01.75,Channel,,0,0,0,,CH {number:02d}
+Dialogue: 0,0:00:00.00,0:00:04.00,Channel,,0,0,0,,CH {number:02d}
 """
 
 
