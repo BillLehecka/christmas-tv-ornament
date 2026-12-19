@@ -245,6 +245,8 @@ Copy any MP4 you want to choose individually into `/home/pi/tv_ornament/specials
 
 The snow and static clip is generated for this project. Decode it from `channel-static.mp4.b64` as shown during setup. If the clip is absent, the remote switches directly to the next program.
 
+Enable **Resume channels where I left off** to save the playing position when you tune away. Switching back seeks to that position, including within a special or playlist video. One video plays at a time. The checkbox setting survives a restart, and saved positions last for the current service session. Completed specials return to the startup channel.
+
 ## 2.0 release checklist
 
 - Verify the clicker, specials, and static effect together on the assembled Pi.
