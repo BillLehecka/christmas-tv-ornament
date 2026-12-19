@@ -1,6 +1,10 @@
 # Christmas TV Ornament 2.0
 
-Build a tiny TV for your Christmas tree with a Raspberry Pi Zero 2 W, a screen, and a speaker. It plays your own videos and comes with a phone remote that changes channels with a burst of TV snow and static. I use a Yule Log as my startup video.
+I started this ornament in 2024 after finding Sean Hodgins’ 2017 build. Sean put a Raspberry Pi, screen, and speaker in a 3D-printed TV so he could watch old Christmas commercials on his tree. I built mine with the parts I could find. I got the picture working, but the speaker never made a sound.
+
+For Christmas 2026, I finally had time to sit down and figure it out. Moving the LCD backlight off the I²S clock pin and setting up the right audio driver got the picture and sound working together. Once that worked, I wanted the little TV to feel like a TV. Mine boots into a Yule Log, and I can use my phone like a clicker to switch over to Rudolph or old Christmas commercials. It even makes that little burst of static when I change channels.
+
+You can use whatever videos you like. The steps below take you from a blank microSD card to an ornament you can hang on your tree.
 
 Original project by Sean Hodgins. [Build instructions](https://www.instructables.com/YouTube-Christmas-Ornament/) · [Hardware notes and enclosure link](https://hackaday.io/project/28497-youtube-christmas-ornament) · [Original firmware](https://github.com/idlehandsdev/tv_ornament)
 
