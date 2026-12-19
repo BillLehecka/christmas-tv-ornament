@@ -44,7 +44,7 @@ button[aria-pressed=true]{background:#fff4db;color:#10241e}
 #sound{background:#783b31}
 footer{margin-top:24px;color:#e8d9bc;font-size:.85rem}
 footer a{color:inherit}
-#resume{margin-right:8px}
+#playback-mode{width:100%;margin-top:6px;padding:10px;border-radius:8px;background:#1c3c30;color:inherit;font:inherit}
 .clicker{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .clicker button{text-align:center}
 #channel{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;
@@ -62,13 +62,18 @@ background:#1c3c30;color:inherit;font:inherit;border:1px solid #86988a}
 <label class="volume" for="volume">Volume <output id="level">50%</output></label>
 <input id="volume" type="range" min="0" max="100" value="50" disabled>
 <button id="sound" disabled>Mute</button>
-<label><input id="resume" type="checkbox" disabled> Resume channels where I left off</label>
+<label for="playback-mode">When I return to a channel</label>
+<select id="playback-mode" disabled>
+<option value="restart">Start from the beginning</option>
+<option value="resume">Resume where I left off</option>
+<option value="live">Live TV · Keep playing while away</option>
+</select>
 <footer>2026 update by Bill Lehecka · Based on
 <a href="https://www.instructables.com/YouTube-Christmas-Ornament/">Sean Hodgins’ 2017 YouTube Christmas Ornament</a>.</footer></main>
 <script>
 const status = document.querySelector('#status');
 const sound = document.querySelector('#sound');
-const resume = document.querySelector('#resume');
+const playbackMode = document.querySelector('#playback-mode');
 const channel = document.querySelector('#channel');
 const down = document.querySelector('#down');
 const up = document.querySelector('#up');
@@ -100,8 +105,8 @@ async function update(change) {
       status.textContent += ' · Add videos to enable the playlist.';
     sound.textContent = state.muted ? 'Unmute' : 'Mute';
     sound.disabled = false;
-    resume.disabled = false;
-    if (pending?.resume === undefined) resume.checked = state.resume;
+    playbackMode.disabled = false;
+    if (pending?.playback_mode === undefined) playbackMode.value = state.playback_mode;
     volume.disabled = false;
     if (!adjusting && pending?.volume === undefined) {
       volume.value = state.volume;
@@ -130,7 +135,7 @@ channel.onchange = () => update({channel: channel.value});
 down.onclick = () => update({step: -1});
 up.onclick = () => update({step: 1});
 sound.onclick = () => update({muted: !state.muted});
-resume.onchange = () => update({resume: resume.checked});
+playbackMode.onchange = () => update({playback_mode: playbackMode.value});
 volume.oninput = () => {
   adjusting = true;
   level.textContent = volume.value + '%';
@@ -174,13 +179,15 @@ class Player:
         self.channel = "yule-log"
         self.muted = False
         self.volume = 50
-        self.resume = False
+        self.playback_mode = "restart"
         self.positions = {}
         self.play_options = []
         try:
             saved = json.loads(STATE.read_text())
             self.muted = saved.get("muted") is True
-            self.resume = saved.get("resume") is True
+            mode = saved.get("playback_mode", "resume" if saved.get("resume") is True else "restart")
+            if mode in ("restart", "resume", "live"):
+                self.playback_mode = mode
             volume = saved.get("volume")
             if type(volume) is int and 0 <= volume <= 100:
                 self.volume = volume
@@ -247,35 +254,43 @@ class Player:
         return b""
 
     def remember_position(self):
-        if not self.resume or self.current is None or self.current == STATIC:
+        if self.playback_mode == "restart" or self.current is None or self.current == STATIC:
             return
         self.positions.pop(self.channel, None)
         self.read_player_output()
         try:
-            os.write(self.process.stdin.fileno(), b"get_time_pos\n")
+            os.write(self.process.stdin.fileno(), b"get_time_pos\nget_time_length\n")
         except (BrokenPipeError, BlockingIOError):
             return
         deadline = time.monotonic() + 0.2
         output = b""
+        position = None
+        duration = None
+        captured_at = time.monotonic()
         while True:
             ready, _, _ = select.select([self.process.stdout], [], [],
                                         max(0, deadline - time.monotonic()))
             if not ready:
-                return
+                break
             chunk = self.read_player_output()
             if not chunk:
-                return
+                break
             output += chunk
             match = re.search(rb"ANS_TIME_POSITION=(\d+(?:\.\d+)?)\r?\n", output)
-            if match:
+            length = re.search(rb"ANS_LENGTH=(\d+(?:\.\d+)?)\r?\n", output)
+            if match and position is None:
                 position = float(match[1])
-                if position > 0:
-                    self.positions[self.channel] = (
-                        self.current, position, self.play_options, self.ad_due
-                    )
-                return
+                captured_at = time.monotonic()
+            if length:
+                duration = float(length[1])
+            if position is not None and (duration or self.playback_mode == "resume"):
+                break
             if time.monotonic() >= deadline:
-                return
+                break
+        if position is not None:
+            self.positions[self.channel] = (
+                self.current, position, self.play_options, self.ad_due, captured_at, duration
+            )
 
     def tick(self):
         self.read_player_output()
@@ -302,16 +317,23 @@ class Player:
                 if result:
                     print(f"Channel transition exited with status {result}", flush=True)
                 self.tuning = False
-            elif self.channel.startswith("special:"):
+            elif self.channel.startswith("special:") and (result or self.playback_mode != "live"):
                 self.channel = "yule-log"
             elif result:
                 self.retry_at = time.monotonic() + 3
         if time.monotonic() < self.retry_at:
             self.wait_for_video()
             return
-        saved = self.positions.pop(self.channel, None) if self.resume else None
+        saved = self.positions.pop(self.channel, None)
         if saved:
-            path, position, options, ad_due = saved
+            path, position, options, ad_due, captured_at, duration = saved
+            if self.playback_mode == "live":
+                position += max(0, time.monotonic() - captured_at)
+                if options[:1] == ["-endpos"]:
+                    limit = float(options[1])
+                    duration = min(duration, limit) if duration else limit
+                if duration:
+                    position %= duration
             if path.is_file() and self.start(path, options, position):
                 self.ad_due = ad_due
                 return
@@ -397,15 +419,17 @@ class Player:
             target = channels[(index + change["step"]) % len(channels)]
         muted = change.get("muted", self.muted)
         volume = change.get("volume", self.volume)
-        resume = change.get("resume", self.resume)
-        if (muted, volume, resume) != (self.muted, self.volume, self.resume):
+        mode = change.get("playback_mode", self.playback_mode)
+        if "resume" in change and "playback_mode" not in change:
+            mode = "resume" if change["resume"] else "restart"
+        if (muted, volume, mode) != (self.muted, self.volume, self.playback_mode):
             pending = STATE.with_suffix(".tmp")
-            pending.write_text(json.dumps({"muted": muted, "volume": volume, "resume": resume}))
+            pending.write_text(json.dumps({"muted": muted, "volume": volume, "playback_mode": mode}))
             pending.replace(STATE)
             self.muted = muted
             self.volume = volume
-            self.resume = resume
-            if not resume:
+            if mode != self.playback_mode:
+                self.playback_mode = mode
                 self.positions.clear()
             if self.process is not None and (self.current != STATIC or self.tuning):
                 try:
@@ -430,7 +454,8 @@ class Player:
     def status(self):
         return {"channel": self.channel, "muted": self.muted, "volume": self.volume,
                 "now_playing": self.current.stem if self.current and not self.tuning else None,
-                "tuning": self.tuning, "resume": self.resume,
+                "tuning": self.tuning, "resume": self.playback_mode != "restart",
+                "playback_mode": self.playback_mode,
                 "waiting_for_video": self.current == STATIC and not self.tuning,
                 "channels": [{"id": key, "number": item[0], "title": item[1]}
                              for key, item in self.lineup().items()],
@@ -473,13 +498,15 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 2048:
                 raise ValueError
             change = json.loads(self.rfile.read(size))
-            if not isinstance(change, dict) or not change or change.keys() - {"channel", "step", "muted", "volume", "resume"}:
+            if not isinstance(change, dict) or not change or change.keys() - {"channel", "step", "muted", "volume", "resume", "playback_mode"}:
                 raise ValueError
             if "channel" in change and not isinstance(change["channel"], str):
                 raise ValueError
             if "step" in change and (type(change["step"]) is not int or abs(change["step"]) > 100):
                 raise ValueError
             if any(key in change and type(change[key]) is not bool for key in ("muted", "resume")):
+                raise ValueError
+            if "playback_mode" in change and change["playback_mode"] not in ("restart", "resume", "live"):
                 raise ValueError
             if "volume" in change:
                 volume = change["volume"]
