@@ -225,7 +225,7 @@ The player shows silent snow at service startup and loops silent snow while the 
 
 ## Use the channel clicker
 
-Open the remote and tap **CH ▲** or **CH ▼** to move through the lineup. Use the channel menu to tune directly. The remote wraps at the ends. Each manual channel change plays a short burst of snow and static on the ornament before the new program starts. A green channel number appears at the upper right of the LCD for about two seconds. The sound follows the remote’s mute and volume settings. Automatic transitions between the loop and playlist keep playing normally.
+Open the remote and tap **CH ▲** or **CH ▼** to move through the lineup. Use the channel menu to tune directly. The remote wraps at the ends. Each manual channel change plays a short burst of snow and static on the ornament before the new program starts. A green channel number appears at the upper right of the LCD for four seconds. The sound follows the remote’s mute and volume settings. Automatic transitions between the loop and playlist keep playing normally.
 
 | Channel | Program |
 |---|---|
