@@ -4,6 +4,7 @@ After=local-fs.target sound.target
 
 [Service]
 User=pi
+EnvironmentFile=-/etc/ornament-remote.conf
 ExecStartPre=/usr/bin/test -c /dev/fb1
 ExecStart=/usr/bin/python3 /home/pi/tv_ornament/ornament_remote.py
 Restart=on-failure
