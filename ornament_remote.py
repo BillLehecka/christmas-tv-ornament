@@ -3,6 +3,8 @@
 import json
 import os
 import random
+import re
+import select
 import signal
 import subprocess
 import time
@@ -40,6 +42,9 @@ button{display:block;width:100%;padding:14px;margin:9px 0;border:1px solid #8698
 border-radius:10px;background:#1c3c30;color:inherit;text-align:left;font:inherit}
 button[aria-pressed=true]{background:#fff4db;color:#10241e}
 #sound{background:#783b31}
+footer{margin-top:24px;color:#e8d9bc;font-size:.85rem}
+footer a{color:inherit}
+#resume{margin-right:8px}
 .clicker{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .clicker button{text-align:center}
 #channel{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;
@@ -56,10 +61,14 @@ background:#1c3c30;color:inherit;font:inherit;border:1px solid #86988a}
 </div>
 <label class="volume" for="volume">Volume <output id="level">50%</output></label>
 <input id="volume" type="range" min="0" max="100" value="50" disabled>
-<button id="sound" disabled>Mute</button></main>
+<button id="sound" disabled>Mute</button>
+<label><input id="resume" type="checkbox" disabled> Resume channels where I left off</label>
+<footer>2026 update by Bill Lehecka · Based on
+<a href="https://www.instructables.com/YouTube-Christmas-Ornament/">Sean Hodgins’ 2017 YouTube Christmas Ornament</a>.</footer></main>
 <script>
 const status = document.querySelector('#status');
 const sound = document.querySelector('#sound');
+const resume = document.querySelector('#resume');
 const channel = document.querySelector('#channel');
 const down = document.querySelector('#down');
 const up = document.querySelector('#up');
@@ -91,6 +100,8 @@ async function update(change) {
       status.textContent += ' · Add videos to enable the playlist.';
     sound.textContent = state.muted ? 'Unmute' : 'Mute';
     sound.disabled = false;
+    resume.disabled = false;
+    if (pending?.resume === undefined) resume.checked = state.resume;
     volume.disabled = false;
     if (!adjusting && pending?.volume === undefined) {
       volume.value = state.volume;
@@ -119,6 +130,7 @@ channel.onchange = () => update({channel: channel.value});
 down.onclick = () => update({step: -1});
 up.onclick = () => update({step: 1});
 sound.onclick = () => update({muted: !state.muted});
+resume.onchange = () => update({resume: resume.checked});
 volume.oninput = () => {
   adjusting = true;
   level.textContent = volume.value + '%';
@@ -133,7 +145,14 @@ setInterval(update, 2000);
 </script></html>"""
 
 
-def channel_marker(number):
+def subtitle_time(seconds):
+    hours, remainder = divmod(round(seconds * 100), 360000)
+    minutes, remainder = divmod(remainder, 6000)
+    whole, fraction = divmod(remainder, 100)
+    return f"{hours}:{minutes:02d}:{whole:02d}.{fraction:02d}"
+
+
+def channel_marker(number, position=0):
     return f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 320
@@ -146,7 +165,7 @@ Style: Channel,DejaVu Sans Mono,22,&H004CFF43,&H004CFF43,&H0010210C,&H0010210C,-
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.00,0:00:04.00,Channel,,0,0,0,,CH {number:02d}
+Dialogue: 0,{subtitle_time(position)},{subtitle_time(position + 4)},Channel,,0,0,0,,CH {number:02d}
 """
 
 
@@ -155,9 +174,13 @@ class Player:
         self.channel = "yule-log"
         self.muted = False
         self.volume = 50
+        self.resume = False
+        self.positions = {}
+        self.play_options = []
         try:
             saved = json.loads(STATE.read_text())
             self.muted = saved.get("muted") is True
+            self.resume = saved.get("resume") is True
             volume = saved.get("volume")
             if type(volume) is int and 0 <= volume <= 100:
                 self.volume = volume
@@ -210,10 +233,52 @@ class Player:
                     self.process.kill()
                     self.process.wait()
             self.process.stdin.close()
+            if self.process.stdout is not None:
+                self.process.stdout.close()
         self.process = None
         self.current = None
 
+    def read_player_output(self):
+        if self.process is not None and self.process.stdout is not None:
+            try:
+                return os.read(self.process.stdout.fileno(), 65536)
+            except BlockingIOError:
+                pass
+        return b""
+
+    def remember_position(self):
+        if not self.resume or self.current is None or self.current == STATIC:
+            return
+        self.positions.pop(self.channel, None)
+        self.read_player_output()
+        try:
+            os.write(self.process.stdin.fileno(), b"get_time_pos\n")
+        except (BrokenPipeError, BlockingIOError):
+            return
+        deadline = time.monotonic() + 0.2
+        output = b""
+        while True:
+            ready, _, _ = select.select([self.process.stdout], [], [],
+                                        max(0, deadline - time.monotonic()))
+            if not ready:
+                return
+            chunk = self.read_player_output()
+            if not chunk:
+                return
+            output += chunk
+            match = re.search(rb"ANS_TIME_POSITION=(\d+(?:\.\d+)?)\r?\n", output)
+            if match:
+                position = float(match[1])
+                if position > 0:
+                    self.positions[self.channel] = (
+                        self.current, position, self.play_options, self.ad_due
+                    )
+                return
+            if time.monotonic() >= deadline:
+                return
+
     def tick(self):
+        self.read_player_output()
         if self.booting:
             self.booting = False
             if STATIC.is_file() and self.start(STATIC, ["-nosound"]):
@@ -244,6 +309,12 @@ class Player:
         if time.monotonic() < self.retry_at:
             self.wait_for_video()
             return
+        saved = self.positions.pop(self.channel, None) if self.resume else None
+        if saved:
+            path, position, options, ad_due = saved
+            if path.is_file() and self.start(path, options, position):
+                self.ad_due = ad_due
+                return
         if self.channel.startswith("special:"):
             item = self.lineup().get(self.channel)
             if item and self.start(item[2], []):
@@ -272,18 +343,28 @@ class Player:
         if STATIC.is_file():
             self.start(STATIC, ["-nosound", "-loop", "0"])
 
-    def start(self, path, options):
+    def start(self, path, options, position=0):
+        self.play_options = options.copy()
+        if position:
+            if options == ["-loop", "0"]:
+                options = []
+            elif options[:1] == ["-endpos"]:
+                remaining = float(options[1]) - position
+                if remaining <= 0:
+                    return False
+                options = ["-endpos", str(remaining)]
+            options = [*options, "-ss", str(position)]
         marker = self.show_channel and path != STATIC
         try:
             if marker:
                 number = self.lineup()[self.channel][0]
                 subtitle = STATE.with_name("channel-marker.ass")
-                subtitle.write_text(channel_marker(number), encoding="utf-8")
+                subtitle.write_text(channel_marker(number, position), encoding="utf-8")
                 # Start the first loop without an internal repeat so the cue plays once.
                 if options == ["-loop", "0"]:
                     options = []
                 options = [*options, "-ass", "-sub", str(subtitle)]
-            quiet = "-quiet" if path == STATIC or marker else "-really-quiet"
+            quiet = "-quiet"
             self.process = subprocess.Popen(
                 ["/usr/bin/mplayer", "-slave", "-nolirc", quiet,
                  "-vo", "fbdev2:/dev/fb1", "-vf", f"scale={DISPLAY_SIZE}",
@@ -291,8 +372,11 @@ class Player:
                  "-softvol", "-volume", str(0 if self.muted else self.volume),
                  *options, str(path)],
                 stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE if path != STATIC else None,
             )
             os.set_blocking(self.process.stdin.fileno(), False)
+            if self.process.stdout is not None:
+                os.set_blocking(self.process.stdout.fileno(), False)
             self.current = path
             if marker:
                 self.show_channel = False
@@ -313,12 +397,16 @@ class Player:
             target = channels[(index + change["step"]) % len(channels)]
         muted = change.get("muted", self.muted)
         volume = change.get("volume", self.volume)
-        if (muted, volume) != (self.muted, self.volume):
+        resume = change.get("resume", self.resume)
+        if (muted, volume, resume) != (self.muted, self.volume, self.resume):
             pending = STATE.with_suffix(".tmp")
-            pending.write_text(json.dumps({"muted": muted, "volume": volume}))
+            pending.write_text(json.dumps({"muted": muted, "volume": volume, "resume": resume}))
             pending.replace(STATE)
             self.muted = muted
             self.volume = volume
+            self.resume = resume
+            if not resume:
+                self.positions.clear()
             if self.process is not None and (self.current != STATIC or self.tuning):
                 try:
                     os.write(self.process.stdin.fileno(),
@@ -326,6 +414,7 @@ class Player:
                 except (BrokenPipeError, BlockingIOError):
                     pass
         if target != self.channel:
+            self.remember_position()
             self.channel = target
             self.show_channel = True
             self.ad_due = False
@@ -341,7 +430,7 @@ class Player:
     def status(self):
         return {"channel": self.channel, "muted": self.muted, "volume": self.volume,
                 "now_playing": self.current.stem if self.current and not self.tuning else None,
-                "tuning": self.tuning,
+                "tuning": self.tuning, "resume": self.resume,
                 "waiting_for_video": self.current == STATIC and not self.tuning,
                 "channels": [{"id": key, "number": item[0], "title": item[1]}
                              for key, item in self.lineup().items()],
@@ -384,13 +473,13 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 2048:
                 raise ValueError
             change = json.loads(self.rfile.read(size))
-            if not isinstance(change, dict) or not change or change.keys() - {"channel", "step", "muted", "volume"}:
+            if not isinstance(change, dict) or not change or change.keys() - {"channel", "step", "muted", "volume", "resume"}:
                 raise ValueError
             if "channel" in change and not isinstance(change["channel"], str):
                 raise ValueError
             if "step" in change and (type(change["step"]) is not int or abs(change["step"]) > 100):
                 raise ValueError
-            if "muted" in change and type(change["muted"]) is not bool:
+            if any(key in change and type(change[key]) is not bool for key in ("muted", "resume")):
                 raise ValueError
             if "volume" in change:
                 volume = change["volume"]
