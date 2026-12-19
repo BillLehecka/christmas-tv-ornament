@@ -179,6 +179,32 @@ sudo crontab -e
 
 Test a complete shutdown and power-on cycle. If a PowerBoost battery keeps the Pi’s supply rail live after the charger loses power, the outlet coming back on may only resume charging. For automatic sundown startup, verify that the power arrangement actually cycles the Pi’s supply.
 
+## Update an existing ornament from Git
+
+On an already working ornament, keep the checkout in `~/christmas-tv-ornament` and keep playback files and saved state in `~/tv_ornament`. For a private repository, add a dedicated read-only SSH deploy key under **Settings → Deploy keys** before cloning. Use only the public key in GitHub. See [GitHub’s deploy-key instructions](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys).
+
+Run these commands as `pi` on the ornament. Replace the example repository owner with yours.
+
+```bash
+git clone git@github.com:BillLehecka/christmas-tv-ornament.git ~/christmas-tv-ornament
+cd ~/christmas-tv-ornament
+python3 -m py_compile ornament_remote.py
+```
+
+For an existing `ornament-remote.service`, back up the live player and unit before the first deployment. Then install the versions from the checkout.
+
+```bash
+cp -n ~/tv_ornament/ornament_remote.py ~/tv_ornament/ornament_remote.py.before-git
+sudo cp -n /etc/systemd/system/ornament-remote.service /etc/systemd/system/ornament-remote.service.before-git
+install -m 644 ornament_remote.py ~/tv_ornament/ornament_remote.py
+sudo install -m 644 ornament-remote.service /etc/systemd/system/ornament-remote.service
+sudo systemctl daemon-reload
+sudo systemctl restart ornament-remote.service
+curl --fail --silent --show-error http://127.0.0.1:8080/api/state
+```
+
+For later updates, run `git pull --ff-only` from the checkout, then repeat the syntax check, install, and service restart. If you run the player manually, stop the foreground process, install the Python file, and start it again using the command in step 4.
+
 ## Troubleshooting
 
 | Symptom | Check |
