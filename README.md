@@ -131,16 +131,17 @@ Create the project folders on the Pi, then run these commands on your computer f
 
 ```bash
 ssh pi@christmas-tv.local 'mkdir -p ~/tv_ornament/commercials'
-scp ornament_remote.py ornament-remote.service Snowfall.mp4 \
+scp ornament_remote.py ornament-remote.service channel-static.mp4.b64 Snowfall.mp4 \
   pi@christmas-tv.local:/home/pi/tv_ornament/
 # Optional, if you have playlist videos ready
 scp "Family Holiday.mp4" "Winter Animation.mp4" \
   pi@christmas-tv.local:/home/pi/tv_ornament/commercials/
 ```
 
-On the Pi, run the remote with your startup video and display size. Use the same width and height you encoded for, with a colon between them.
+On the Pi, decode the included snow-and-static clip, then run the remote with your startup video and display size. Use the same width and height you encoded for, with a colon between them.
 
 ```bash
+base64 -d ~/tv_ornament/channel-static.mp4.b64 > ~/tv_ornament/channel-static.mp4
 ORNAMENT_LOOP=/home/pi/tv_ornament/Snowfall.mp4 ORNAMENT_SIZE=320:240 \
   python3 /home/pi/tv_ornament/ornament_remote.py
 ```
@@ -196,6 +197,7 @@ For an existing `ornament-remote.service`, back up the live player and unit befo
 ```bash
 cp -n ~/tv_ornament/ornament_remote.py ~/tv_ornament/ornament_remote.py.before-git
 sudo cp -n /etc/systemd/system/ornament-remote.service /etc/systemd/system/ornament-remote.service.before-git
+base64 -d channel-static.mp4.b64 > ~/tv_ornament/channel-static.mp4
 install -m 644 ornament_remote.py ~/tv_ornament/ornament_remote.py
 sudo install -m 644 ornament-remote.service /etc/systemd/system/ornament-remote.service
 sudo systemctl daemon-reload
@@ -215,24 +217,31 @@ For later updates, run `git pull --ff-only` from the checkout, then repeat the s
 | Remote works only by IP | Bookmark the IP address or reserve it in the router. |
 | Service starts and stops | Read `journalctl -u ornament-remote.service -b --no-pager` and confirm the script, media file, and framebuffer exist. |
 
-## 2.0 clicker design and release checklist
+## Use the channel clicker
 
-The current remote provides a looping startup video, shuffled local videos, mixed programming, and persistent mute and volume. The lineup below is an example from my Christmas build. Direct selection of specials and the vintage channel-change effect are planned additions.
+Open the remote and tap **CH ▲** or **CH ▼** to move through the lineup. Use the channel menu to tune directly. The remote wraps at the ends. Each manual channel change plays a short burst of snow and static on the ornament before the new program starts. The sound follows the remote’s mute and volume settings. Automatic transitions between the loop and playlist keep playing normally.
 
 | Channel | Program |
 |---|---|
-| 02 | Yule Log, selected at boot |
-| 03 | Yule Log + Commercials |
-| 04 | Vintage Christmas Commercials |
-| 05 | A Charlie Brown Christmas |
-| 06 | Rudolph the Red-Nosed Reindeer |
-| 07 | Frosty the Snowman |
+| 02 | Loop Video, selected at boot |
+| 03 | Loop + Playlist |
+| 04 | Shuffle Playlist |
+| 05 | A Charlie Brown Christmas, if present |
+| 06 | Rudolph the Red-Nosed Reindeer, if present |
+| 07 | Frosty the Snowman, if present |
+| 08 and up | Other local specials, in filename order |
 
-- Add **CH ▲ / CH ▼** with wraparound and direct selection. Keep channel numbers stable as specials are added or removed.
-- Load specials from local files. Play a selected special once, then return to the startup video.
-- On a user-initiated channel change, play roughly one-third of a second of TV snow **on the LCD**, with a synchronized static burst **from the ornament’s speaker**. Honor mute and the current volume. Keep ordinary loops and ad breaks free of the effect.
-- Briefly show the new channel number in green. Check that rapid clicks select the final requested channel cleanly.
-- Test boot playback, all six channels, mute persistence, channel changes during an ad, and a complete timed power cycle on the assembled ornament.
-- Package the guide, verified app, service unit, and original transition assets. Credit Sean and link to his build and firmware. Share the code and setup assets with sample filenames so builders supply their own videos.
+Copy any MP4 you want to choose individually into `/home/pi/tv_ornament/specials/`. Create the folder first if the new app has never run. Each special plays once and returns to the startup video. My three example specials use the filenames below for their reserved channels.
 
-The clicker, per-title selection, and static transition still need implementation and hardware verification before tagging the full 2.0 release.
+- `A-Charlie-Brown-Christmas-320x240.mp4`
+- `Rudolph-the-Red-Nosed-Reindeer-1964-320x240.mp4`
+- `Frosty-the-Snowman-320x240.mp4`
+
+The snow and static clip is generated for this project. Decode it from `channel-static.mp4.b64` as shown during setup. If the clip is absent, the remote switches directly to the next program.
+
+## 2.0 release checklist
+
+- Verify the clicker, specials, and static effect together on the assembled Pi.
+- Check rapid channel changes, mute and volume during static, and a complete timed power cycle.
+- Try an on-screen channel number on the LCD after tuning.
+- Tag the release after hardware verification.
