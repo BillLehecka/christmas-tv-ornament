@@ -75,7 +75,7 @@ Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/) to write 64-bit
 
 ```bash
 sudo apt update
-sudo apt install mplayer python3
+sudo apt install mplayer python3 fonts-dejavu-core
 sudo cp -n /boot/firmware/config.txt /boot/firmware/config.txt.before-ornament
 dtoverlay -h watterott-display
 dtoverlay -h max98357a
@@ -219,7 +219,7 @@ For later updates, run `git pull --ff-only` from the checkout, then repeat the s
 
 ## Use the channel clicker
 
-Open the remote and tap **CH ▲** or **CH ▼** to move through the lineup. Use the channel menu to tune directly. The remote wraps at the ends. Each manual channel change plays a short burst of snow and static on the ornament before the new program starts. The sound follows the remote’s mute and volume settings. Automatic transitions between the loop and playlist keep playing normally.
+Open the remote and tap **CH ▲** or **CH ▼** to move through the lineup. Use the channel menu to tune directly. The remote wraps at the ends. Each manual channel change plays a short burst of snow and static on the ornament before the new program starts. A green channel number appears at the upper right of the LCD for about two seconds. The sound follows the remote’s mute and volume settings. Automatic transitions between the loop and playlist keep playing normally.
 
 | Channel | Program |
 |---|---|
@@ -243,5 +243,5 @@ The snow and static clip is generated for this project. Decode it from `channel-
 
 - Verify the clicker, specials, and static effect together on the assembled Pi.
 - Check rapid channel changes, mute and volume during static, and a complete timed power cycle.
-- Try an on-screen channel number on the LCD after tuning.
+- Verify the green channel number appears at the upper right after tuning.
 - Tag the release after hardware verification.
