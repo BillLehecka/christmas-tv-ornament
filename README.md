@@ -2,7 +2,7 @@
 
 Build guide and release draft
 
-Christmas TV Ornament 2.0 is my continuation of Sean Hodgins’ 2017 YouTube Christmas Ornament. Sean put a Raspberry Pi, screen, and speaker into a 3D-printed TV that could play vintage Christmas commercials on the tree. I built my version in 2024 with the parts I could find at the time. I got the speaker working later by updating the GPIO assignments and audio driver. The working build uses a Pi Zero 2 W, plays local videos, and gives the ornament a phone remote. The Yule Log plays by default, with a separate channel that alternates fireplace segments and vintage commercial compilations.
+Christmas TV Ornament 2.0 is my continuation of Sean Hodgins’ 2017 YouTube Christmas Ornament. Sean put a Raspberry Pi, screen, and speaker into a 3D-printed TV that could play vintage Christmas commercials on the tree. I started my update in 2024 with the parts I could find at the time. For Christmas 2026, I got the speaker working by updating the GPIO assignments and audio driver. The working 2026 build uses a Pi Zero 2 W, plays local videos, and gives the ornament a phone remote. The Yule Log plays by default, with a separate channel that alternates fireplace segments and vintage commercial compilations.
 
 Original project by Sean Hodgins. [Build instructions](https://www.instructables.com/YouTube-Christmas-Ornament/) · [Hardware notes and enclosure link](https://hackaday.io/project/28497-youtube-christmas-ornament) · [Original firmware](https://github.com/idlehandsdev/tv_ornament)
 
