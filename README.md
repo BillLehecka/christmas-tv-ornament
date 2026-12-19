@@ -2,13 +2,13 @@
 
 Build guide and release draft
 
-Christmas TV Ornament 2.0 is Bill Lehecka’s continuation of Sean Hodgins’ 2017 YouTube Christmas Ornament. Sean put a Raspberry Pi, screen, and speaker into a 3D-printed TV that could play vintage Christmas commercials on the tree. Bill built his adaptation in 2024 around the parts he could source at the time. The speaker remained silent until the later GPIO and audio-driver rework. The working build uses a Pi Zero 2 W, plays local videos, and gives the ornament a phone remote. The Yule Log plays by default, with a separate channel that alternates fireplace segments and vintage commercial compilations.
+Christmas TV Ornament 2.0 is my continuation of Sean Hodgins’ 2017 YouTube Christmas Ornament. Sean put a Raspberry Pi, screen, and speaker into a 3D-printed TV that could play vintage Christmas commercials on the tree. I built my version in 2024 with the parts I could find at the time. I got the speaker working later by updating the GPIO assignments and audio driver. The working build uses a Pi Zero 2 W, plays local videos, and gives the ornament a phone remote. The Yule Log plays by default, with a separate channel that alternates fireplace segments and vintage commercial compilations.
 
 Original project by Sean Hodgins. [Build instructions](https://www.instructables.com/YouTube-Christmas-Ornament/) · [Hardware notes and enclosure link](https://hackaday.io/project/28497-youtube-christmas-ornament) · [Original firmware](https://github.com/idlehandsdev/tv_ornament)
 
 ## Parts for a new build
 
-U.S. sourcing checked December 19, 2026. Retail availability can change. The wiring below documents the hardware that worked in Bill’s ornament. The listings provide a reproducible starting point. Check the PCB drawing, header clearance, and speaker size against the enclosure before ordering.
+U.S. sourcing checked December 19, 2026. Retail availability can change. The wiring below documents the hardware that worked in my ornament. The listings provide a reproducible starting point. Check the PCB drawing, header clearance, and speaker size against the enclosure before ordering.
 
 | Part | Reference for a new build | Sourcing notes |
 |---|---|---|
@@ -17,7 +17,7 @@ U.S. sourcing checked December 19, 2026. Retail availability can change. The wir
 | Amp | Adafruit MAX98357A mono I²S breakout, #3006 | [Adafruit](https://www.adafruit.com/product/3006) showed stock at $5.95. |
 | Speaker | Adafruit mini oval 8 Ω, 1 W speaker, #3923 | [Adafruit](https://www.adafruit.com/product/3923) showed stock at $1.95. This candidate is 30 × 20 × 5 mm. Check enclosure fit and keep output within the speaker’s 1 W rating. |
 | Wall power | 5 V, 2.5 A micro-USB supply | [Adafruit #1995](https://www.adafruit.com/product/1995) is a matching specification. Use this power path for the bench test and for builds that start when the tree outlet turns on. |
-| Optional tree power | Hallmark Keepsake Power Cord with a Hallmark-connector-to-micro-USB adapter | Bill used this arrangement to hang and power his 2024 ornament on the tree. See the adapter and power checks below. [Hallmark Keepsake Power Cord](https://www.hallmark.com/ornaments/keepsake-ornaments/keepsake-power-cord-required-for-storytellers-1QSB6346.html) |
+| Optional tree power | Hallmark Keepsake Power Cord with a Hallmark-connector-to-micro-USB adapter | I used this setup to power my 2024 ornament while it hung on the tree. See the adapter and power checks below. [Hallmark Keepsake Power Cord](https://www.hallmark.com/ornaments/keepsake-ornaments/keepsake-power-cord-required-for-storytellers-1QSB6346.html) |
 | Optional battery power | Adafruit PowerBoost 1000C, #2465, compatible 3.7 V LiPo and switch | [Adafruit](https://www.adafruit.com/product/2465) listed the board at $19.95. Select the battery after measuring the enclosure and verifying JST polarity. Test your assembled load and the full tree-timer cycle. |
 | Storage and wiring | 32 GB microSD, 2.54 mm female jumper leads, and strain relief | Use a card large enough for the OS and local media. A case-mounted printed clip or zip tie can keep the wire bundle from tugging on the headers. |
 
@@ -57,7 +57,7 @@ Start with wall power through the Pi’s PWR IN connector and the PowerBoost phy
 
 ### Tree-mounted power with a Hallmark cord
 
-Bill’s 2024 build used a Hallmark Keepsake Power Cord and a Hallmark-connector-to-micro-USB adapter to route power along the tree. The cord-and-adapter setup worked on his ornament. The exact cord model, adapter pinout, and point where the adapter connects inside the ornament are still to be documented.
+I used a Hallmark Keepsake Power Cord and a Hallmark-connector-to-micro-USB adapter to route power along the tree for my 2024 build. The exact cord model, adapter pinout, and point where the adapter connects inside the ornament are still to be documented.
 
 The Pi Zero 2 W’s PWR IN jack is **micro-USB**. Verify where the adapter feeds power on your build before copying the setup. The Hallmark product listing describes support for compatible ornaments, and a specialist retailer lists 5 V DC output. Verify the label on your specific supply and check connector polarity, voltage, and available current under the ornament’s playback load. Include any other ornaments sharing the cord in that test. Disconnect the bench supply before switching power sources, and secure the power cable to the case so the plug does not carry the ornament’s weight.
 
