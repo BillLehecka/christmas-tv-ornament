@@ -1,12 +1,6 @@
 # Christmas TV Ornament 2.0
 
-Build guide for the 2026 ornament
-
-I started this ornament in 2024 after finding Sean Hodgins’ 2017 build. Sean put a Raspberry Pi, screen, and speaker in a 3D-printed TV so he could watch old Christmas commercials on his tree. I built mine with the parts I could find. I got the picture working, but the speaker never made a sound.
-
-For Christmas 2026, I finally had time to sit down and figure it out. Moving the LCD backlight off the I²S clock pin and setting up the right audio driver got the picture and sound working together. Once that worked, I wanted the little TV to feel like a TV. Mine boots into a Yule Log, and I can use my phone like a clicker to switch over to Rudolph or old Christmas commercials. It even makes that little burst of static when I change channels.
-
-That’s what I built for my tree. You can use whatever videos you like, and the steps below take you from a blank microSD card to a working ornament.
+Build a tiny TV for your Christmas tree with a Raspberry Pi Zero 2 W, a screen, and a speaker. It plays your own videos and comes with a phone remote that changes channels with a burst of TV snow and static. I use a Yule Log as my startup video.
 
 Original project by Sean Hodgins. [Build instructions](https://www.instructables.com/YouTube-Christmas-Ornament/) · [Hardware notes and enclosure link](https://hackaday.io/project/28497-youtube-christmas-ornament) · [Original firmware](https://github.com/idlehandsdev/tv_ornament)
 
@@ -21,7 +15,7 @@ U.S. sourcing checked December 19, 2026. Retail availability can change. These a
 | Amp | Adafruit MAX98357A mono I²S breakout, #3006 | [Adafruit](https://www.adafruit.com/product/3006) showed stock at $5.95. |
 | Speaker | Adafruit mini oval 8 Ω, 1 W speaker, #3923 | [Adafruit](https://www.adafruit.com/product/3923) showed stock at $1.95. This candidate is 30 × 20 × 5 mm. Check enclosure fit and keep output within the speaker’s 1 W rating. |
 | Wall power | 5 V, 2.5 A micro-USB supply | [Adafruit #1995](https://www.adafruit.com/product/1995) is a matching specification. Use this power path for the bench test and for builds that start when the tree outlet turns on. |
-| Optional tree power | Hallmark Keepsake Power Cord (1QSB6346), 2.5 × 0.7 mm DC female-to-USB-A female adapter, and USB-A-to-Micro-B cable | I used this setup to power my 2024 ornament while it hung on the tree. See the adapter and power checks below. [Hallmark Keepsake Power Cord](https://www.hallmark.com/ornaments/keepsake-ornaments/keepsake-power-cord-required-for-storytellers-1QSB6346.html) |
+| Optional tree power | Hallmark Keepsake Power Cord (1QSB6346), 2.5 × 0.7 mm DC female-to-USB-A female adapter, and USB-A-to-Micro-B cable | Use this option to route power along the tree. See the adapter and power checks below. [Hallmark Keepsake Power Cord](https://www.hallmark.com/ornaments/keepsake-ornaments/keepsake-power-cord-required-for-storytellers-1QSB6346.html) |
 | Optional battery power | Adafruit PowerBoost 1000C, #2465, compatible 3.7 V LiPo and switch | [Adafruit](https://www.adafruit.com/product/2465) listed the board at $19.95. Select the battery after measuring the enclosure and verifying JST polarity. Test your assembled load and the full tree-timer cycle. |
 | Storage and wiring | 32 GB microSD, 2.54 mm female jumper leads, and strain relief | Use a card large enough for the OS and local media. A case-mounted printed clip or zip tie can keep the wire bundle from tugging on the headers. |
 
@@ -55,13 +49,13 @@ Work with the Pi supply, PowerBoost charger, and battery disconnected. With the 
 
 Leave LCD MISO and SD CS empty. Leave amp GAIN and SD empty. Connect the speaker across the amp’s two speaker outputs and keep both speaker terminals isolated from Pi ground.
 
-**Physical pin 12 is the amp clock. GPIO12 is physical pin 32 and controls the LCD backlight.** The original working Pi software assigned the LCD backlight to GPIO18 by default. That conflicted with the I²S bit clock. GPIO23 is already used by LCD reset with this overlay.
+**Physical pin 12 is the amp clock. GPIO12 is physical pin 32 and controls the LCD backlight.** With this overlay, GPIO23 controls LCD reset.
 
 Start with wall power through the Pi’s PWR IN connector and the PowerBoost physically disconnected. If you later use the PowerBoost’s output pads, measure its output and verify polarity with the Pi disconnected. When I use the PowerBoost, I feed the header at pins 4 and 14 and leave Pi PWR IN unplugged. Connect the charger to the PowerBoost.
 
 ### Tree-mounted power with a Hallmark cord
 
-I routed power along the tree with these three parts on my 2024 build.
+Use these three parts to route power along the tree.
 
 1. [Hallmark Keepsake Power Cord (1QSB6346)](https://www.hallmark.com/ornaments/keepsake-ornaments/keepsake-power-cord-required-for-storytellers-1QSB6346.html)
 2. [2.5 × 0.7 mm female DC to USB-A female adapter cable](https://www.ebay.com/itm/172012868303)
@@ -86,7 +80,7 @@ dtoverlay -h max98357a
 sudo nano /boot/firmware/config.txt
 ```
 
-Ensure the following settings apply to the Zero 2 W. Add them under an `[all]` section as needed and remove duplicate active display or DAC overlays from an older build. The MAX98357A option matches leaving its SD pin disconnected. The reference install already had the VC4 overlay enabled.
+Add the following settings under an `[all]` section in `config.txt`. The MAX98357A option matches leaving its SD pin disconnected.
 
 ```ini
 [all]
@@ -110,6 +104,12 @@ aplay -l
 
 On my Pi, you’ll see `fb_ili9341` as framebuffer 1 and a playback card named `MAX98357A`.
 
+### Keep Linux console text off the LCD
+
+My Pi lists `0 vc4drmfb` and `1 fb_ili9341` in `cat /proc/fb`. With that layout, keep the Linux virtual consoles on framebuffer 0 so the ornament player can use framebuffer 1. Back up `/boot/firmware/cmdline.txt`, edit it as one line, and replace any existing `fbcon=map:...` arguments with one `fbcon=map:0`. Add that argument if none exists. Reboot and verify framebuffer numbering again. Check your framebuffer layout before using this setting on another Pi. [Linux framebuffer console documentation](https://docs.kernel.org/fb/fbcon.html)
+
+The player shows silent snow at service startup and loops silent snow while the startup video is unavailable. Manual channel changes still play the short audible static burst when unmuted. The bootloader and kernel start before the player can draw snow.
+
 ## 3. Choose and encode your videos
 
 Pick one local video to play on startup. A Yule Log works well, as does an aquarium, a snowfall loop, a home movie, or a short animation. Add any local videos you want in the shuffle playlist. Each MP4 is one playlist entry and plays in full.
@@ -131,7 +131,7 @@ If a source has black bars already baked into the picture, crop those first. For
 
 ## 4. Copy the app and test playback
 
-Create the project folders on the Pi, then run these commands on your computer from your local copy of this repository. Replace the hostname and video filenames with yours.
+Download this repository or clone it on your computer. Open a terminal in that folder with your converted videos available, then create the media folders on the Pi and copy the files. Replace the example hostname and filenames with yours.
 
 ```bash
 ssh pi@christmas-tv.local 'mkdir -p ~/tv_ornament/commercials'
@@ -184,45 +184,12 @@ sudo crontab -e
 
 Test a complete shutdown and power-on cycle. If a PowerBoost battery keeps the Pi’s supply rail live after the charger loses power, the outlet coming back on may only resume charging. For automatic sundown startup, verify that the power arrangement actually cycles the Pi’s supply.
 
-## Update an existing ornament from Git
-
-On an already working ornament, keep the checkout in `~/christmas-tv-ornament` and keep playback files and saved state in `~/tv_ornament`. For a private repository, add a dedicated read-only SSH deploy key under **Settings → Deploy keys** before cloning. Use only the public key in GitHub. See [GitHub’s deploy-key instructions](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys).
-
-Run these commands as `pi` on the ornament. Replace the example repository owner with yours.
-
-```bash
-git clone git@github.com:BillLehecka/christmas-tv-ornament.git ~/christmas-tv-ornament
-cd ~/christmas-tv-ornament
-python3 -m py_compile ornament_remote.py
-```
-
-For an existing `ornament-remote.service`, back up the live player and unit before the first deployment. Then install the versions from the checkout.
-
-```bash
-cp -n ~/tv_ornament/ornament_remote.py ~/tv_ornament/ornament_remote.py.before-git
-sudo cp -n /etc/systemd/system/ornament-remote.service /etc/systemd/system/ornament-remote.service.before-git
-base64 -d channel-static.mp4.b64 > ~/tv_ornament/channel-static.mp4
-install -m 644 ornament_remote.py ~/tv_ornament/ornament_remote.py
-sudo install -m 644 ornament-remote.service /etc/systemd/system/ornament-remote.service
-sudo systemctl daemon-reload
-sudo systemctl restart ornament-remote.service
-curl --fail --silent --show-error http://127.0.0.1:8080/api/state
-```
-
-For later updates, run `git pull --ff-only` from the checkout, then repeat the syntax check, install, and service restart. If you run the player manually, stop the foreground process, install the Python file, and start it again using the command in step 4.
-
-## Keep Linux console text off the LCD
-
-My Pi lists `0 vc4drmfb` and `1 fb_ili9341` in `cat /proc/fb`. With that layout, keep the Linux virtual consoles on framebuffer 0 so the ornament player can use framebuffer 1. Back up `/boot/firmware/cmdline.txt`, edit it as one line, and replace any existing `fbcon=map:...` arguments with one `fbcon=map:0`. Add that argument if none exists. If upgrading an older ornament, remove the legacy `@reboot clear > /dev/tty1` entry if present. Reboot and verify framebuffer numbering again. Check your framebuffer layout before using this setting on another Pi. [Linux framebuffer console documentation](https://docs.kernel.org/fb/fbcon.html)
-
-The player shows silent snow at service startup and loops silent snow while the startup video is unavailable. Manual channel changes still play the short audible static burst when unmuted. The bootloader and kernel start before the player can draw snow.
-
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
 | LCD looks white or flickers | Confirm the GPIO12 backlight wire, GPIO23 reset, LCD power and ground. Test on direct wall power with the PowerBoost disconnected. Start at the documented 32 MHz SPI speed. |
-| Sound works but no picture | Confirm `/dev/fb1` exists. Use the direct `fbdev2` test. The older SDL playback hit a console terminal error when run as `pi`. |
+| Sound works but no picture | Confirm `/dev/fb1` exists and check the service log for MPlayer video errors. |
 | Image works but no sound | Run `aplay -l`, check the MAX98357A wiring and mute state, and confirm nothing else is holding the ALSA device. |
 | Remote works only by IP | Bookmark the IP address or reserve it in the router. |
 | Service starts and stops | Read `journalctl -u ornament-remote.service -b --no-pager` and confirm the script, media file, and framebuffer exist. |
