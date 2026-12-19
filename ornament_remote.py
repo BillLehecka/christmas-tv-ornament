@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 HOME = Path("/home/pi")
-FIRE = HOME / "yulelog-new.mp4"
+LOOP_VIDEO = Path(os.environ.get("ORNAMENT_LOOP", str(HOME / "yulelog-new.mp4")))
+DISPLAY_SIZE = os.environ.get("ORNAMENT_SIZE", "320:240")
 MEDIA = HOME / "tv_ornament" / "commercials"
 STATE = HOME / "tv_ornament" / "remote-state.json"
 CHANNELS = ("yule-log", "mixed", "commercials")
@@ -32,9 +33,9 @@ button[aria-pressed=true]{background:#fff4db;color:#10241e}
 #volume{width:100%;min-height:36px;accent-color:#e8d9bc}
 </style>
 <main><h1>Christmas TV</h1><p id="status" role="status">Connecting…</p>
-<button data-channel="yule-log">Yule Log</button>
-<button data-channel="mixed">Yule Log + Commercials</button>
-<button data-channel="commercials">Commercials</button>
+<button data-channel="yule-log">Loop Video</button>
+<button data-channel="mixed">Loop + Playlist</button>
+<button data-channel="commercials">Shuffle Playlist</button>
 <label class="volume" for="volume">Volume <output id="level">50%</output></label>
 <input id="volume" type="range" min="0" max="100" value="50" disabled>
 <button id="sound" disabled>Mute</button></main>
@@ -61,7 +62,7 @@ async function update(change) {
     status.textContent = state.now_playing ? 'Now playing: ' + state.now_playing
       : 'Waiting for playback';
     if (state.channel !== 'yule-log' && !state.commercials_available)
-      status.textContent += ' · Add commercials to enable ad breaks.';
+      status.textContent += ' · Add videos to enable the playlist.';
     sound.textContent = state.muted ? 'Unmute' : 'Mute';
     sound.disabled = false;
     volume.disabled = false;
@@ -157,7 +158,7 @@ class Player:
             return
         clips = self.clips() if self.channel != "yule-log" else []
         play_ad = clips and (self.channel == "commercials" or self.ad_due)
-        path = self.next_ad(clips) if play_ad else FIRE
+        path = self.next_ad(clips) if play_ad else LOOP_VIDEO
         self.ad_due = self.channel == "mixed" and not play_ad
         if not path.is_file():
             self.retry_at = time.monotonic() + 3
@@ -173,7 +174,7 @@ class Player:
         try:
             self.process = subprocess.Popen(
                 ["/usr/bin/mplayer", "-slave", "-nolirc", "-really-quiet",
-                 "-vo", "fbdev2:/dev/fb1", "-vf", "scale=320:240",
+                 "-vo", "fbdev2:/dev/fb1", "-vf", f"scale={DISPLAY_SIZE}",
                  "-framedrop", "-ao", "alsa:device=plughw=MAX98357A.0",
                  "-softvol", "-volume", str(0 if self.muted else self.volume),
                  *options, str(path)],
