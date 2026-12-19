@@ -207,6 +207,12 @@ curl --fail --silent --show-error http://127.0.0.1:8080/api/state
 
 For later updates, run `git pull --ff-only` from the checkout, then repeat the syntax check, install, and service restart. If you run the player manually, stop the foreground process, install the Python file, and start it again using the command in step 4.
 
+## Keep Linux console text off the LCD
+
+The reference Pi lists `0 vc4drmfb` and `1 fb_ili9341` in `cat /proc/fb`. With that layout, keep the Linux virtual consoles on framebuffer 0 so the ornament player can use framebuffer 1. Back up `/boot/firmware/cmdline.txt`, edit it as one line, and replace any existing `fbcon=map:...` arguments with one `fbcon=map:0`. Add that argument if none exists. If upgrading an older ornament, remove the legacy `@reboot clear > /dev/tty1` entry if present. Reboot and verify framebuffer numbering again. Check your framebuffer layout before using this setting on another Pi. [Linux framebuffer console documentation](https://docs.kernel.org/fb/fbcon.html)
+
+The player shows silent snow at service startup and loops silent snow while the startup video is unavailable. Manual channel changes still play the short audible static burst when unmuted. The bootloader and kernel start before the player can draw snow.
+
 ## Troubleshooting
 
 | Symptom | Check |
