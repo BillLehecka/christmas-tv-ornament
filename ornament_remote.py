@@ -85,7 +85,7 @@ async function update(change) {
     } : {cache: 'no-store'});
     if (!response.ok) throw Error('Control unavailable');
     state = await response.json();
-    status.textContent = state.tuning ? 'Tuning…' : state.now_playing ? 'Now playing: ' + state.now_playing
+    status.textContent = state.tuning ? 'Tuning…' : state.waiting_for_video ? 'Waiting for video' : state.now_playing ? 'Now playing: ' + state.now_playing
       : 'Waiting for playback';
     if (['mixed', 'commercials'].includes(state.channel) && !state.commercials_available)
       status.textContent += ' · Add videos to enable the playlist.';
@@ -171,6 +171,7 @@ class Player:
         self.retry_at = 0
         self.tuning = False
         self.show_channel = False
+        self.booting = True
 
     def clips(self):
         return sorted(path for path in MEDIA.glob("*.mp4") if path.is_file())
@@ -213,6 +214,20 @@ class Player:
         self.current = None
 
     def tick(self):
+        if self.booting:
+            self.booting = False
+            if STATIC.is_file() and self.start(STATIC, ["-nosound"]):
+                self.tuning = True
+                return
+        if self.process is not None:
+            if self.current == STATIC and not self.tuning:
+                if self.process.poll() is None:
+                    if time.monotonic() < self.retry_at:
+                        return
+                    if not LOOP_VIDEO.is_file() and (self.channel == "yule-log" or not self.clips()):
+                        self.retry_at = time.monotonic() + 3
+                        return
+                self.stop()
         if self.process is not None:
             result = self.process.poll()
             if result is None:
@@ -227,6 +242,7 @@ class Player:
             elif result:
                 self.retry_at = time.monotonic() + 3
         if time.monotonic() < self.retry_at:
+            self.wait_for_video()
             return
         if self.channel.startswith("special:"):
             item = self.lineup().get(self.channel)
@@ -238,7 +254,7 @@ class Player:
         path = self.next_ad(clips) if play_ad else LOOP_VIDEO
         self.ad_due = self.channel == "mixed" and not play_ad
         if not path.is_file():
-            self.retry_at = time.monotonic() + 3
+            self.wait_for_video()
             return
         if play_ad:
             options = []
@@ -249,7 +265,12 @@ class Player:
         else:
             options = ["-loop", "0"]
         if not self.start(path, options):
-            self.retry_at = time.monotonic() + 3
+            self.wait_for_video()
+
+    def wait_for_video(self):
+        self.retry_at = time.monotonic() + 3
+        if STATIC.is_file():
+            self.start(STATIC, ["-nosound", "-loop", "0"])
 
     def start(self, path, options):
         marker = self.show_channel and path != STATIC
@@ -298,7 +319,7 @@ class Player:
             pending.replace(STATE)
             self.muted = muted
             self.volume = volume
-            if self.process is not None:
+            if self.process is not None and (self.current != STATIC or self.tuning):
                 try:
                     os.write(self.process.stdin.fileno(),
                              f"volume {0 if muted else volume} 1\n".encode())
@@ -321,6 +342,7 @@ class Player:
         return {"channel": self.channel, "muted": self.muted, "volume": self.volume,
                 "now_playing": self.current.stem if self.current and not self.tuning else None,
                 "tuning": self.tuning,
+                "waiting_for_video": self.current == STATIC and not self.tuning,
                 "channels": [{"id": key, "number": item[0], "title": item[1]}
                              for key, item in self.lineup().items()],
                 "commercials_available": bool(self.clips())}
