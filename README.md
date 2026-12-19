@@ -1,14 +1,18 @@
 # Christmas TV Ornament 2.0
 
-Build guide and release draft
+Build guide for the 2026 ornament
 
-Christmas TV Ornament 2.0 is my continuation of Sean Hodgins’ 2017 YouTube Christmas Ornament. Sean put a Raspberry Pi, screen, and speaker into a 3D-printed TV that could play vintage Christmas commercials on the tree. I started adapting Sean’s 2017 build in 2024 with the parts I could find. I got the screen working, but I couldn’t get sound out of the speaker. I finally had time to come back to it and troubleshoot the wiring and software for Christmas 2026. Moving the LCD backlight off the I²S clock pin and configuring the right audio driver got the picture and sound working together. The working 2026 build uses a Pi Zero 2 W, plays local videos, and gives the ornament a phone remote. The Yule Log plays by default, with a separate channel that alternates fireplace segments and vintage commercial compilations.
+I started this ornament in 2024 after finding Sean Hodgins’ 2017 build. Sean put a Raspberry Pi, screen, and speaker in a 3D-printed TV so he could watch old Christmas commercials on his tree. I built mine with the parts I could find. I got the picture working, but the speaker never made a sound.
+
+For Christmas 2026, I finally had time to sit down and figure it out. Moving the LCD backlight off the I²S clock pin and setting up the right audio driver got the picture and sound working together. Once that worked, I wanted the little TV to feel like a TV. Mine boots into a Yule Log, and I can use my phone like a clicker to switch over to Rudolph or old Christmas commercials. It even makes that little burst of static when I change channels.
+
+That’s what I built for my tree. You can use whatever videos you like, and the steps below take you from a blank microSD card to a working ornament.
 
 Original project by Sean Hodgins. [Build instructions](https://www.instructables.com/YouTube-Christmas-Ornament/) · [Hardware notes and enclosure link](https://hackaday.io/project/28497-youtube-christmas-ornament) · [Original firmware](https://github.com/idlehandsdev/tv_ornament)
 
 ## Parts for a new build
 
-U.S. sourcing checked December 19, 2026. Retail availability can change. The wiring below documents the hardware that worked in my ornament. The listings provide a reproducible starting point. Check the PCB drawing, header clearance, and speaker size against the enclosure before ordering.
+U.S. sourcing checked December 19, 2026. Retail availability can change. These are the parts I’d start with for a new build. The wiring below is what worked on mine. Check the PCB drawing, header clearance, and speaker size against the enclosure before ordering.
 
 | Part | Reference for a new build | Sourcing notes |
 |---|---|---|
@@ -23,7 +27,7 @@ U.S. sourcing checked December 19, 2026. Retail availability can change. The wir
 
 Use Sean’s printed TV enclosure as a starting point. The original hardware had a Pi Zero W and 2.2-inch TFT. The Pi Zero 2 W preserves the board footprint. For a replacement LCD, match the ILI9341 controller, four-wire SPI, 3.3 V logic compatibility, and the separately accessible backlight pin. Treat different display controllers or boards with fixed backlight wiring as separate configurations that require an overlay and fit check.
 
-The reference system runs 64-bit Raspberry Pi OS with a Bookworm-era 6.6.62 kernel. A clean build on a newer image should pass the framebuffer and audio checks below before the software is listed as a verified release target.
+My Pi runs 64-bit Raspberry Pi OS with a Bookworm-era 6.6.62 kernel. If you’re using a newer image, run the display and audio checks below before you close up the case.
 
 [Pi Zero documentation](https://www.raspberrypi.com/documentation/computers/zero.html) · [LCD pinouts](https://learn.adafruit.com/2-2-tft-display/pinouts) · [Amp wiring](https://learn.adafruit.com/adafruit-max98357-i2s-class-d-mono-amp/raspberry-pi-wiring) · [PowerBoost pinouts](https://learn.adafruit.com/adafruit-powerboost-1000c-load-share-usb-charge-boost/pinouts)
 
@@ -53,7 +57,7 @@ Leave LCD MISO and SD CS empty. Leave amp GAIN and SD empty. Connect the speaker
 
 **Physical pin 12 is the amp clock. GPIO12 is physical pin 32 and controls the LCD backlight.** The original working Pi software assigned the LCD backlight to GPIO18 by default. That conflicted with the I²S bit clock. GPIO23 is already used by LCD reset with this overlay.
 
-Start with wall power through the Pi’s PWR IN connector and the PowerBoost physically disconnected. If you later use the PowerBoost’s output pads, measure its output and verify polarity with the Pi disconnected. The reference build feeds the header at pins 4 and 14 and leaves Pi PWR IN unplugged. Connect the charger to the PowerBoost.
+Start with wall power through the Pi’s PWR IN connector and the PowerBoost physically disconnected. If you later use the PowerBoost’s output pads, measure its output and verify polarity with the Pi disconnected. When I use the PowerBoost, I feed the header at pins 4 and 14 and leave Pi PWR IN unplugged. Connect the charger to the PowerBoost.
 
 ### Tree-mounted power with a Hallmark cord
 
@@ -104,7 +108,7 @@ cat /proc/fb
 aplay -l
 ```
 
-The reference build shows `fb_ili9341` as framebuffer 1 and a playback card named `MAX98357A`.
+On my Pi, you’ll see `fb_ili9341` as framebuffer 1 and a playback card named `MAX98357A`.
 
 ## 3. Choose and encode your videos
 
@@ -209,7 +213,7 @@ For later updates, run `git pull --ff-only` from the checkout, then repeat the s
 
 ## Keep Linux console text off the LCD
 
-The reference Pi lists `0 vc4drmfb` and `1 fb_ili9341` in `cat /proc/fb`. With that layout, keep the Linux virtual consoles on framebuffer 0 so the ornament player can use framebuffer 1. Back up `/boot/firmware/cmdline.txt`, edit it as one line, and replace any existing `fbcon=map:...` arguments with one `fbcon=map:0`. Add that argument if none exists. If upgrading an older ornament, remove the legacy `@reboot clear > /dev/tty1` entry if present. Reboot and verify framebuffer numbering again. Check your framebuffer layout before using this setting on another Pi. [Linux framebuffer console documentation](https://docs.kernel.org/fb/fbcon.html)
+My Pi lists `0 vc4drmfb` and `1 fb_ili9341` in `cat /proc/fb`. With that layout, keep the Linux virtual consoles on framebuffer 0 so the ornament player can use framebuffer 1. Back up `/boot/firmware/cmdline.txt`, edit it as one line, and replace any existing `fbcon=map:...` arguments with one `fbcon=map:0`. Add that argument if none exists. If upgrading an older ornament, remove the legacy `@reboot clear > /dev/tty1` entry if present. Reboot and verify framebuffer numbering again. Check your framebuffer layout before using this setting on another Pi. [Linux framebuffer console documentation](https://docs.kernel.org/fb/fbcon.html)
 
 The player shows silent snow at service startup and loops silent snow while the startup video is unavailable. Manual channel changes still play the short audible static burst when unmuted. The bootloader and kernel start before the player can draw snow.
 
@@ -253,9 +257,6 @@ Choose what happens **when you return to a channel** in the remote.
 
 The player decodes one video at a time. The mode survives a restart, and channel positions last for the current service session. A completed special returns to the startup channel in Restart and Resume modes. Live TV repeats the special while that channel is selected.
 
-## 2.0 release checklist
+## Before hanging it on the tree
 
-- Verify the clicker, specials, and static effect together on the assembled Pi.
-- Check rapid channel changes, mute and volume during static, and a complete timed power cycle.
-- Verify the green channel number appears at the upper right after tuning.
-- Tag the release after hardware verification.
+I’d do one last run with the case closed and the power setup you’ll actually use. Let it boot into your loop, switch to a special to check the snow and green channel number, then try mute and volume. If the tree is on a timer, run through one full shutdown and power-on cycle too.
