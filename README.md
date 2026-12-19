@@ -245,7 +245,13 @@ Copy any MP4 you want to choose individually into `/home/pi/tv_ornament/specials
 
 The snow and static clip is generated for this project. Decode it from `channel-static.mp4.b64` as shown during setup. If the clip is absent, the remote switches directly to the next program.
 
-Enable **Resume channels where I left off** to save the playing position when you tune away. Switching back seeks to that position, including within a special or playlist video. One video plays at a time. The checkbox setting survives a restart, and saved positions last for the current service session. Completed specials return to the startup channel.
+Choose what happens **when you return to a channel** in the remote.
+
+- **Start from the beginning** starts the selected program over.
+- **Resume where I left off** pauses the playhead when you tune away and restores it when you return.
+- **Live TV** advances the saved playhead by the elapsed time. For example, leave Rudolph at 2:00, spend five minutes watching Frosty, and Rudolph will be around 7:00 when you tune back. A video starts its clock the first time you watch it. If the player reports the duration, elapsed time wraps within the current clip or timed segment. The shuffle playlist advances normally while you watch it. An untuned playlist channel advances within its current entry.
+
+The player decodes one video at a time. The mode survives a restart, and channel positions last for the current service session. A completed special returns to the startup channel in Restart and Resume modes. Live TV repeats the special while that channel is selected.
 
 ## 2.0 release checklist
 
