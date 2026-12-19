@@ -13,8 +13,19 @@ HOME = Path("/home/pi")
 LOOP_VIDEO = Path(os.environ.get("ORNAMENT_LOOP", str(HOME / "yulelog-new.mp4")))
 DISPLAY_SIZE = os.environ.get("ORNAMENT_SIZE", "320:240")
 MEDIA = HOME / "tv_ornament" / "commercials"
+SPECIALS = MEDIA.with_name("specials")
+STATIC = MEDIA.with_name("channel-static.mp4")
 STATE = HOME / "tv_ornament" / "remote-state.json"
-CHANNELS = ("yule-log", "mixed", "commercials")
+CHANNELS = {
+    "yule-log": (2, "Loop Video"),
+    "mixed": (3, "Loop + Playlist"),
+    "commercials": (4, "Shuffle Playlist"),
+}
+SPECIAL_CHANNELS = {
+    "A-Charlie-Brown-Christmas-320x240.mp4": (5, "A Charlie Brown Christmas"),
+    "Rudolph-the-Red-Nosed-Reindeer-1964-320x240.mp4": (6, "Rudolph the Red-Nosed Reindeer"),
+    "Frosty-the-Snowman-320x240.mp4": (7, "Frosty the Snowman"),
+}
 
 PAGE = """<!doctype html>
 <html lang="en"><meta charset="utf-8">
@@ -29,26 +40,41 @@ button{display:block;width:100%;padding:14px;margin:9px 0;border:1px solid #8698
 border-radius:10px;background:#1c3c30;color:inherit;text-align:left;font:inherit}
 button[aria-pressed=true]{background:#fff4db;color:#10241e}
 #sound{background:#783b31}
+.clicker{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.clicker button{text-align:center}
+#channel{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;
+background:#1c3c30;color:inherit;font:inherit;border:1px solid #86988a}
 .volume{display:flex;justify-content:space-between;margin-top:24px}
 #volume{width:100%;min-height:36px;accent-color:#e8d9bc}
 </style>
 <main><h1>Christmas TV</h1><p id="status" role="status">Connecting…</p>
-<button data-channel="yule-log">Loop Video</button>
-<button data-channel="mixed">Loop + Playlist</button>
-<button data-channel="commercials">Shuffle Playlist</button>
+<label for="channel">Channel</label>
+<select id="channel" disabled></select>
+<div class="clicker">
+<button id="down" aria-label="Channel down" disabled>CH ▼</button>
+<button id="up" aria-label="Channel up" disabled>CH ▲</button>
+</div>
 <label class="volume" for="volume">Volume <output id="level">50%</output></label>
 <input id="volume" type="range" min="0" max="100" value="50" disabled>
 <button id="sound" disabled>Mute</button></main>
 <script>
 const status = document.querySelector('#status');
 const sound = document.querySelector('#sound');
-const channels = document.querySelectorAll('[data-channel]');
+const channel = document.querySelector('#channel');
+const down = document.querySelector('#down');
+const up = document.querySelector('#up');
+let lineup = '';
 const volume = document.querySelector('#volume');
 const level = document.querySelector('#level');
 let state, busy = false, adjusting = false, pending = null;
 async function update(change) {
   if (busy) {
-    if (change) pending = {...pending, ...change};
+    if (change) {
+      const previous = pending || {};
+      pending = {...previous, ...change};
+      if ('channel' in change) delete pending.step;
+      if ('step' in change) pending.step = Math.max(-100, Math.min(100, (previous.step || 0) + change.step));
+    }
     return;
   }
   busy = true;
@@ -59,9 +85,9 @@ async function update(change) {
     } : {cache: 'no-store'});
     if (!response.ok) throw Error('Control unavailable');
     state = await response.json();
-    status.textContent = state.now_playing ? 'Now playing: ' + state.now_playing
+    status.textContent = state.tuning ? 'Tuning…' : state.now_playing ? 'Now playing: ' + state.now_playing
       : 'Waiting for playback';
-    if (state.channel !== 'yule-log' && !state.commercials_available)
+    if (['mixed', 'commercials'].includes(state.channel) && !state.commercials_available)
       status.textContent += ' · Add videos to enable the playlist.';
     sound.textContent = state.muted ? 'Unmute' : 'Mute';
     sound.disabled = false;
@@ -70,8 +96,14 @@ async function update(change) {
       volume.value = state.volume;
       level.textContent = state.volume + '%';
     }
-    for (const button of channels)
-      button.setAttribute('aria-pressed', button.dataset.channel === state.channel);
+    const nextLineup = JSON.stringify(state.channels);
+    if (nextLineup !== lineup) {
+      channel.replaceChildren(...state.channels.map(item =>
+        new Option('CH ' + String(item.number).padStart(2, '0') + ' · ' + item.title, item.id)));
+      lineup = nextLineup;
+    }
+    channel.value = state.channel;
+    channel.disabled = down.disabled = up.disabled = false;
   } catch (_) {
     status.textContent = 'Ornament connection unavailable';
   } finally {
@@ -83,8 +115,9 @@ async function update(change) {
     }
   }
 }
-for (const button of channels)
-  button.onclick = () => update({channel: button.dataset.channel});
+channel.onchange = () => update({channel: channel.value});
+down.onclick = () => update({step: -1});
+up.onclick = () => update({step: 1});
 sound.onclick = () => update({muted: !state.muted});
 volume.oninput = () => {
   adjusting = true;
@@ -119,9 +152,24 @@ class Player:
         self.last_ad = None
         self.ad_due = False
         self.retry_at = 0
+        self.tuning = False
 
     def clips(self):
         return sorted(path for path in MEDIA.glob("*.mp4") if path.is_file())
+
+    def lineup(self):
+        lineup = {key: (*details, None) for key, details in CHANNELS.items()}
+        next_number = 8
+        for path in sorted(SPECIALS.glob("*.mp4")):
+            if not path.is_file():
+                continue
+            if path.name in SPECIAL_CHANNELS:
+                number, title = SPECIAL_CHANNELS[path.name]
+            else:
+                number, title = next_number, path.stem.replace("-", " ").replace("_", " ")
+                next_number += 1
+            lineup[f"special:{path.name}"] = (number, title, path)
+        return dict(sorted(lineup.items(), key=lambda entry: entry[1][0]))
 
     def next_ad(self, clips):
         self.ads = [clip for clip in self.ads if clip in clips]
@@ -152,10 +200,19 @@ class Player:
             if result is None:
                 return
             self.stop()
-            if result:
+            if self.tuning:
+                self.tuning = False
+            elif self.channel.startswith("special:"):
+                self.channel = "yule-log"
+            elif result:
                 self.retry_at = time.monotonic() + 3
         if time.monotonic() < self.retry_at:
             return
+        if self.channel.startswith("special:"):
+            item = self.lineup().get(self.channel)
+            if item and self.start(item[2], []):
+                return
+            self.channel = "yule-log"
         clips = self.clips() if self.channel != "yule-log" else []
         play_ad = clips and (self.channel == "commercials" or self.ad_due)
         path = self.next_ad(clips) if play_ad else LOOP_VIDEO
@@ -171,6 +228,10 @@ class Player:
             options = ["-endpos", "30"]
         else:
             options = ["-loop", "0"]
+        if not self.start(path, options):
+            self.retry_at = time.monotonic() + 3
+
+    def start(self, path, options):
         try:
             self.process = subprocess.Popen(
                 ["/usr/bin/mplayer", "-slave", "-nolirc", "-really-quiet",
@@ -182,12 +243,21 @@ class Player:
             )
             os.set_blocking(self.process.stdin.fileno(), False)
             self.current = path
+            return True
         except OSError as error:
             print(error, flush=True)
             self.stop()
-            self.retry_at = time.monotonic() + 3
+            return False
 
     def update(self, change):
+        lineup = self.lineup()
+        target = change.get("channel", self.channel if self.channel in lineup else "yule-log")
+        if target not in lineup:
+            raise ValueError("Channel unavailable")
+        if "step" in change:
+            channels = list(lineup)
+            index = channels.index(target)
+            target = channels[(index + change["step"]) % len(channels)]
         muted = change.get("muted", self.muted)
         volume = change.get("volume", self.volume)
         if (muted, volume) != (self.muted, self.volume):
@@ -200,18 +270,24 @@ class Player:
                 try:
                     os.write(self.process.stdin.fileno(),
                              f"volume {0 if muted else volume} 1\n".encode())
-                except BrokenPipeError:
+                except (BrokenPipeError, BlockingIOError):
                     pass
-        if "channel" in change and change["channel"] != self.channel:
-            self.channel = change["channel"]
+        if target != self.channel:
+            self.channel = target
             self.ad_due = False
             self.retry_at = 0
-            self.stop()
+            if not self.tuning:
+                self.stop()
+                if STATIC.is_file():
+                    self.tuning = self.start(STATIC, [])
         self.tick()
 
     def status(self):
         return {"channel": self.channel, "muted": self.muted, "volume": self.volume,
-                "now_playing": self.current.stem if self.current else None,
+                "now_playing": self.current.stem if self.current and not self.tuning else None,
+                "tuning": self.tuning,
+                "channels": [{"id": key, "number": item[0], "title": item[1]}
+                             for key, item in self.lineup().items()],
                 "commercials_available": bool(self.clips())}
 
 
@@ -248,12 +324,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 256:
+            if not 0 < size <= 2048:
                 raise ValueError
             change = json.loads(self.rfile.read(size))
-            if not isinstance(change, dict) or not change or change.keys() - {"channel", "muted", "volume"}:
+            if not isinstance(change, dict) or not change or change.keys() - {"channel", "step", "muted", "volume"}:
                 raise ValueError
-            if "channel" in change and change["channel"] not in CHANNELS:
+            if "channel" in change and not isinstance(change["channel"], str):
+                raise ValueError
+            if "step" in change and (type(change["step"]) is not int or abs(change["step"]) > 100):
                 raise ValueError
             if "muted" in change and type(change["muted"]) is not bool:
                 raise ValueError
@@ -266,6 +344,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             self.server.player.update(change)
+        except ValueError:
+            self.send_error(400, "Channel unavailable")
+            return
         except OSError:
             self.send_error(503, "Control unavailable")
             return
@@ -274,8 +355,9 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     MEDIA.mkdir(parents=True, exist_ok=True)
+    SPECIALS.mkdir(exist_ok=True)
     server = HTTPServer((os.environ.get("ORNAMENT_BIND", "0.0.0.0"), 8080), Handler)
-    server.timeout = 0.25
+    server.timeout = 0.05
     server.player = Player()
     running = True
 
