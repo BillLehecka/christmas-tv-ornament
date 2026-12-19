@@ -133,6 +133,23 @@ setInterval(update, 2000);
 </script></html>"""
 
 
+def channel_marker(number):
+    return f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 320
+PlayResY: 240
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Channel,DejaVu Sans Mono,22,&H004CFF43,&H004CFF43,&H0010210C,&H0010210C,-1,0,0,0,100,100,0,0,1,1.5,0,9,8,9,8,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:01.75,Channel,,0,0,0,,CH {number:02d}
+"""
+
+
 class Player:
     def __init__(self):
         self.channel = "yule-log"
@@ -153,6 +170,7 @@ class Player:
         self.ad_due = False
         self.retry_at = 0
         self.tuning = False
+        self.show_channel = False
 
     def clips(self):
         return sorted(path for path in MEDIA.glob("*.mp4") if path.is_file())
@@ -201,6 +219,8 @@ class Player:
                 return
             self.stop()
             if self.tuning:
+                if result:
+                    print(f"Channel transition exited with status {result}", flush=True)
                 self.tuning = False
             elif self.channel.startswith("special:"):
                 self.channel = "yule-log"
@@ -232,9 +252,19 @@ class Player:
             self.retry_at = time.monotonic() + 3
 
     def start(self, path, options):
+        marker = self.show_channel and path != STATIC
         try:
+            if marker:
+                number = self.lineup()[self.channel][0]
+                subtitle = STATE.with_name("channel-marker.ass")
+                subtitle.write_text(channel_marker(number), encoding="utf-8")
+                # Start the first loop without an internal repeat so the cue plays once.
+                if options == ["-loop", "0"]:
+                    options = []
+                options = [*options, "-ass", "-sub", str(subtitle)]
+            quiet = "-quiet" if path == STATIC or marker else "-really-quiet"
             self.process = subprocess.Popen(
-                ["/usr/bin/mplayer", "-slave", "-nolirc", "-really-quiet",
+                ["/usr/bin/mplayer", "-slave", "-nolirc", quiet,
                  "-vo", "fbdev2:/dev/fb1", "-vf", f"scale={DISPLAY_SIZE}",
                  "-framedrop", "-ao", "alsa:device=plughw=MAX98357A.0",
                  "-softvol", "-volume", str(0 if self.muted else self.volume),
@@ -243,6 +273,8 @@ class Player:
             )
             os.set_blocking(self.process.stdin.fileno(), False)
             self.current = path
+            if marker:
+                self.show_channel = False
             return True
         except OSError as error:
             print(error, flush=True)
@@ -274,12 +306,15 @@ class Player:
                     pass
         if target != self.channel:
             self.channel = target
+            self.show_channel = True
             self.ad_due = False
             self.retry_at = 0
             if not self.tuning:
                 self.stop()
                 if STATIC.is_file():
                     self.tuning = self.start(STATIC, [])
+                else:
+                    print(f"Channel transition clip is missing: {STATIC}", flush=True)
         self.tick()
 
     def status(self):
