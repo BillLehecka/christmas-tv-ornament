@@ -8,6 +8,15 @@ You can use whatever videos you like. The steps below take you from a blank micr
 
 Original project by Sean Hodgins. [Build instructions](https://www.instructables.com/YouTube-Christmas-Ornament/) · [Hardware notes and enclosure link](https://hackaday.io/project/28497-youtube-christmas-ornament) · [Original firmware](https://github.com/idlehandsdev/tv_ornament)
 
+## On the tree
+
+<p>
+  <img src="media/IMG_4367.jpg" width="350" alt="The ornament hanging on a lit tree while playing A Charlie Brown Christmas">
+  <img src="media/IMG_4368.jpg" width="350" alt="A close-up of the little TV ornament playing Charlie Brown">
+</p>
+
+[Watch the ornament in action (32 seconds)](media/IMG_4364.mp4) · [Watch the shorter demo (10 seconds)](media/IMG_4365.mp4)
+
 ## Parts for a new build
 
 U.S. sourcing checked December 19, 2026. Retail availability can change. These are the parts I’d start with for a new build. The wiring below is what worked on mine. Check the PCB drawing, header clearance, and speaker size against the enclosure before ordering.
