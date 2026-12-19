@@ -1,0 +1,13 @@
+[Unit]
+Description=Christmas TV ornament remote and player
+After=local-fs.target sound.target
+
+[Service]
+User=pi
+ExecStartPre=/usr/bin/test -c /dev/fb1
+ExecStart=/usr/bin/python3 /home/pi/tv_ornament/ornament_remote.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
