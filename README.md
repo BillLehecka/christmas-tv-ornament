@@ -17,7 +17,7 @@ U.S. sourcing checked December 19, 2026. Retail availability can change. The wir
 | Amp | Adafruit MAX98357A mono I²S breakout, #3006 | [Adafruit](https://www.adafruit.com/product/3006) showed stock at $5.95. |
 | Speaker | Adafruit mini oval 8 Ω, 1 W speaker, #3923 | [Adafruit](https://www.adafruit.com/product/3923) showed stock at $1.95. This candidate is 30 × 20 × 5 mm. Check enclosure fit and keep output within the speaker’s 1 W rating. |
 | Wall power | 5 V, 2.5 A micro-USB supply | [Adafruit #1995](https://www.adafruit.com/product/1995) is a matching specification. Use this power path for the bench test and for builds that start when the tree outlet turns on. |
-| Optional tree power | Hallmark Keepsake Power Cord with a Hallmark-connector-to-micro-USB adapter | I used this setup to power my 2024 ornament while it hung on the tree. See the adapter and power checks below. [Hallmark Keepsake Power Cord](https://www.hallmark.com/ornaments/keepsake-ornaments/keepsake-power-cord-required-for-storytellers-1QSB6346.html) |
+| Optional tree power | Hallmark Keepsake Power Cord (1QSB6346), 2.5 × 0.7 mm DC female-to-USB-A female adapter, and USB-A-to-Micro-B cable | I used this setup to power my 2024 ornament while it hung on the tree. See the adapter and power checks below. [Hallmark Keepsake Power Cord](https://www.hallmark.com/ornaments/keepsake-ornaments/keepsake-power-cord-required-for-storytellers-1QSB6346.html) |
 | Optional battery power | Adafruit PowerBoost 1000C, #2465, compatible 3.7 V LiPo and switch | [Adafruit](https://www.adafruit.com/product/2465) listed the board at $19.95. Select the battery after measuring the enclosure and verifying JST polarity. Test your assembled load and the full tree-timer cycle. |
 | Storage and wiring | 32 GB microSD, 2.54 mm female jumper leads, and strain relief | Use a card large enough for the OS and local media. A case-mounted printed clip or zip tie can keep the wire bundle from tugging on the headers. |
 
@@ -57,7 +57,13 @@ Start with wall power through the Pi’s PWR IN connector and the PowerBoost phy
 
 ### Tree-mounted power with a Hallmark cord
 
-I used a Hallmark Keepsake Power Cord and a Hallmark-connector-to-micro-USB adapter to route power along the tree for my 2024 build. The exact cord model, adapter pinout, and point where the adapter connects inside the ornament are still to be documented.
+I routed power along the tree with these three parts on my 2024 build.
+
+1. [Hallmark Keepsake Power Cord (1QSB6346)](https://www.hallmark.com/ornaments/keepsake-ornaments/keepsake-power-cord-required-for-storytellers-1QSB6346.html)
+2. [2.5 × 0.7 mm female DC to USB-A female adapter cable](https://www.ebay.com/itm/172012868303)
+3. [CablesOnline USB-1500-5, 6-inch USB-A male to Micro-B male cable](https://www.ebay.com/itm/390599020593). The listing is a five-pack. The ornament uses one cable.
+
+Plug the Hallmark cord’s branch into the adapter’s female DC socket, then plug the short cable’s USB-A end into the adapter. The Micro-B end goes to the ornament’s power input.
 
 The Pi Zero 2 W’s PWR IN jack is **micro-USB**. Verify where the adapter feeds power on your build before copying the setup. The Hallmark product listing describes support for compatible ornaments, and a specialist retailer lists 5 V DC output. Verify the label on your specific supply and check connector polarity, voltage, and available current under the ornament’s playback load. Include any other ornaments sharing the cord in that test. Disconnect the bench supply before switching power sources, and secure the power cable to the case so the plug does not carry the ornament’s weight.
 
